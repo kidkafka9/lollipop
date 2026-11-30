@@ -17,6 +17,8 @@ type model struct {
 	viewport      viewport.Model
 	page          page
 	tile          int
+	subpanel      subpanel // the active subpanel on the Git page
+	inPanel       bool     // true when the arrows move inside the subpanel
 }
 
 // sourceState is what has been loaded for one source. It has the same index
@@ -95,20 +97,46 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "shift+tab":
 			return m.open((m.page + pageCount - 1) % pageCount), nil
 		case "esc":
+			if m.page == pageGit && m.inPanel {
+				m.inPanel = false
+				return m.syncViewport(), nil
+			}
 			return m.open(pageOverview), nil
 		case "left", "h":
 			if m.page == pageOverview {
-				m.tile = max(m.tile-1, 0)
+				m.tile = (m.tile + tileCount - 1) % tileCount
+				return m.syncViewport(), nil
+			}
+			if m.page == pageGit && !m.inPanel {
+				m.subpanel = m.subpanel.move("left")
 				return m.syncViewport(), nil
 			}
 		case "right", "l":
 			if m.page == pageOverview {
-				m.tile = min(m.tile+1, int(pageCount)-2)
+				m.tile = (m.tile + 1) % tileCount
+				return m.syncViewport(), nil
+			}
+			if m.page == pageGit && !m.inPanel {
+				m.subpanel = m.subpanel.move("right")
 				return m.syncViewport(), nil
 			}
 		case "enter":
 			if m.page == pageOverview {
 				return m.open(page(m.tile + 1)), nil
+			}
+			if m.page == pageGit && !m.inPanel {
+				m.inPanel = true
+				return m.syncViewport(), nil
+			}
+		case "up", "k":
+			if m.page == pageGit && !m.inPanel {
+				m.subpanel = m.subpanel.move("up")
+				return m.syncViewport(), nil
+			}
+		case "down", "j":
+			if m.page == pageGit && !m.inPanel {
+				m.subpanel = m.subpanel.move("down")
+				return m.syncViewport(), nil
 			}
 		}
 

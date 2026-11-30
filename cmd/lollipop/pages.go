@@ -19,6 +19,9 @@ const (
 	pageCount
 )
 
+// tileCount is how many tiles the overview has: one per page after it.
+const tileCount = int(pageCount) - 1
+
 // String returns the page's name, as the tabs show it.
 func (p page) String() string {
 	switch p {
@@ -30,6 +33,47 @@ func (p page) String() string {
 		return "Grafana"
 	default:
 		return "Unknown"
+	}
+}
+
+// subpanel is one panel on a page.
+type subpanel int
+
+// The Git page's subpanels, in the order the arrow keys cycle through them.
+const (
+	panelRepos subpanel = iota
+	panelPipelines
+	panelVulnerabilities
+	panelDependencies
+	subpanelCount
+)
+
+// String returns the subpanel's name, as its panel title shows it.
+func (s subpanel) String() string {
+	switch s {
+	case panelRepos:
+		return "Repos"
+	case panelPipelines:
+		return "Pipelines"
+	case panelVulnerabilities:
+		return "Vulnerabilities"
+	case panelDependencies:
+		return "Dependencies"
+	default:
+		return "Unknown"
+	}
+}
+
+// move returns the subpanel that key leads to. → and ↓ go to the next one, ←
+// and ↑ to the previous one, and both wrap around. Any other key returns s.
+func (s subpanel) move(key string) subpanel {
+	switch key {
+	case "right", "down":
+		return (s + 1) % subpanelCount
+	case "left", "up":
+		return (s + subpanelCount - 1) % subpanelCount
+	default:
+		return s
 	}
 }
 
@@ -62,8 +106,9 @@ func (m model) pageBody() string {
 	case pageOverview:
 		return m.overview()
 	case pageGit:
-		panels, _ := m.content()
-		return panels
+		return m.gitPage()
+		//panels, _ := m.content()
+		//return panels
 	default:
 		return mutedStyle.Render("Not connected yet")
 	}

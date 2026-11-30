@@ -22,6 +22,12 @@ var (
 			BorderForeground(lipgloss.Color("#A2A0AD")). // Steam
 			Padding(0, 1).
 			Width(28)
+	boxStyle = lipgloss.NewStyle().
+			Border(lipgloss.RoundedBorder()).
+			BorderForeground(lipgloss.Color("#A2A0AD")). // Steam
+			Padding(0, 1).
+			Width(28).
+			Height(4)
 )
 
 // content returns every source's panel stacked, and the problems of every
