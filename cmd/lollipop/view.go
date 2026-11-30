@@ -2,29 +2,59 @@ package main
 
 import (
 	"fmt"
+	"strings"
 	"unicode/utf8"
 
 	"charm.land/lipgloss/v2"
 )
 
-// Styles for the whole screen. The colours are from Charm's CharmTone palette.
+// The palette, from Charm's CharmTone colours. Each colour is named by what it
+// means, not how it looks, so views never use a hex value directly.
+var (
+	colorAccent    = lipgloss.Color("#FF79D0") // Cheeky: selection, active tab, keys
+	colorOnAccent  = lipgloss.Color("#201F26") // Pepper: text on an accent background
+	colorText      = lipgloss.Color("#F7F6FB") // Salt: main text
+	colorSecondary = lipgloss.Color("#BFBCC8") // Smoke: details
+	colorMuted     = lipgloss.Color("#A2A0AD") // Steam: headers, hints
+	colorBorder    = lipgloss.Color("#4D4C57") // Iron: unselected borders
+	colorSurface   = lipgloss.Color("#2D2C36") // BBQ: the cursor row
+	colorClean     = lipgloss.Color("#12C78F") // Guac: no changes
+	colorChanges   = lipgloss.Color("#FF985A") // Tang: uncommitted changes
+	colorSync      = lipgloss.Color("#00A4FF") // Malibu: commits to push or pull
+	colorProblem   = lipgloss.Color("#FF577D") // Coral: errors
+	colorOffMain   = lipgloss.Color("#F379FF") // Lilac: a branch other than main
+)
+
+// Styles for the whole screen, built from the palette.
 var (
 	panelStyle = lipgloss.NewStyle().
 			Border(lipgloss.RoundedBorder()).
-			BorderForeground(lipgloss.Color("#FF79D0")). // Cheeky
+			BorderForeground(colorAccent).
 			Padding(0, 1)
-	titleStyle     = lipgloss.NewStyle().Bold(true)
-	warnStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("#FF577D"))            // Coral
-	mutedStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("#A2A0AD"))            // Steam
-	activeTabStyle = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("#FF79D0")) // Cheeky
-	tileStyle      = lipgloss.NewStyle().
+	titleStyle     = lipgloss.NewStyle().Bold(true).Foreground(colorText)
+	warnStyle      = lipgloss.NewStyle().Foreground(colorProblem)
+	mutedStyle     = lipgloss.NewStyle().Foreground(colorMuted)
+	textStyle      = lipgloss.NewStyle().Foreground(colorText)
+	secondaryStyle = lipgloss.NewStyle().Foreground(colorSecondary)
+	cleanStyle     = lipgloss.NewStyle().Foreground(colorClean)
+	changesStyle   = lipgloss.NewStyle().Foreground(colorChanges)
+	syncStyle      = lipgloss.NewStyle().Foreground(colorSync)
+	offMainStyle   = lipgloss.NewStyle().Foreground(colorOffMain)
+	keyStyle       = lipgloss.NewStyle().Foreground(colorAccent)
+	activeTabStyle = lipgloss.NewStyle().
+			Bold(true).
+			Foreground(colorOnAccent).
+			Background(colorAccent).
+			Padding(0, 1)
+	tabStyle  = lipgloss.NewStyle().Foreground(colorSecondary).Padding(0, 1)
+	tileStyle = lipgloss.NewStyle().
 			Border(lipgloss.RoundedBorder()).
-			BorderForeground(lipgloss.Color("#A2A0AD")). // Steam
+			BorderForeground(colorBorder).
 			Padding(0, 1).
 			Width(28)
 	boxStyle = lipgloss.NewStyle().
 			Border(lipgloss.RoundedBorder()).
-			BorderForeground(lipgloss.Color("#A2A0AD")). // Steam
+			BorderForeground(colorBorder).
 			Padding(0, 1).
 			Width(28).
 			Height(4)
@@ -95,11 +125,17 @@ func sourceBody(st sourceState) string {
 // there are any, and the keys. A long problem is cut at width; 0 means no
 // limit.
 func statusLine(problems []string, width int, loading bool) string {
-	keys := mutedStyle.Render("tab pages · enter open · esc back · ↑/↓ scroll · r refresh · q quit")
+	help := keyHelp(
+		"tab", "pages",
+		"enter", "open",
+		"esc", "back",
+		"↑↓", "move",
+		"r", "refresh",
+		"q", "quit",
+	)
 	if loading {
-		keys = "refreshing... " + keys
+		help = syncStyle.Render("● loading…") + "   " + help
 	}
-	help := mutedStyle.Render(keys)
 
 	var text string
 	switch {
@@ -116,4 +152,14 @@ func statusLine(problems []string, width int, loading bool) string {
 		warnStyle.MaxWidth(width).Render(text),
 		help,
 	)
+}
+
+// keyHelp returns the key hints for pairs of key and action, such as
+// keyHelp("q", "quit"): each key in the accent colour and its action muted.
+func keyHelp(pairs ...string) string {
+	hints := make([]string, 0, len(pairs)/2)
+	for i := 0; i+1 < len(pairs); i += 2 {
+		hints = append(hints, keyStyle.Render(pairs[i])+" "+mutedStyle.Render(pairs[i+1]))
+	}
+	return strings.Join(hints, "   ")
 }

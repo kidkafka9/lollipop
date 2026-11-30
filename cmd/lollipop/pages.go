@@ -93,11 +93,11 @@ func (m model) tabs() string {
 		if p == m.page {
 			names = append(names, activeTabStyle.Render(p.String()))
 		} else {
-			names = append(names, mutedStyle.Render(p.String()))
+			names = append(names, tabStyle.Render(p.String()))
 		}
 	}
 
-	return strings.Join(names, "   ")
+	return strings.Join(names, " ")
 }
 
 // pageBody returns what the current page shows inside the viewport.
@@ -120,17 +120,30 @@ func (m model) overview() string {
 	total, attention := m.gitSummary()
 
 	return lipgloss.JoinHorizontal(lipgloss.Top,
-		tile("git", fmt.Sprintf("%d repos\n%d need attention", total, attention), m.tile == 0),
-		tile("grafana", "not connected\n ", m.tile == 1))
+		tile("git", gitTileBody(total, attention), m.tile == 0),
+		tile("grafana", mutedStyle.Render("not connected")+"\n ", m.tile == 1))
 }
 
-// tile returns one overview box.
+// gitTileBody returns the Git tile's two lines: how many repos there are, and
+// how many need attention, in the changes colour, or "all clean" in green.
+func gitTileBody(total, attention int) string {
+	repos := textStyle.Render(fmt.Sprintf("%d repos", total))
+	if attention == 0 {
+		return repos + "\n" + cleanStyle.Render("✓ all clean")
+	}
+	return repos + "\n" + changesStyle.Render(fmt.Sprintf("%d need attention", attention))
+}
+
+// tile returns one overview box. The selected tile has the accent border and
+// title.
 func tile(title, body string, selected bool) string {
 	style := tileStyle
+	heading := titleStyle
 	if selected {
-		style = style.BorderForeground(lipgloss.Color("#FF79D0")) // Cheeky
+		style = style.BorderForeground(colorAccent)
+		heading = heading.Foreground(colorAccent)
 	}
-	return style.Render(titleStyle.Render(title) + "\n" + body)
+	return style.Render(heading.Render(title) + "\n" + body)
 }
 
 // gitSummary returns how many repos there are, and how many have changes or

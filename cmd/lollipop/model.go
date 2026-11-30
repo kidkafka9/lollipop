@@ -20,6 +20,7 @@ type model struct {
 	subpanel      subpanel // the active subpanel on the Git page
 	inPanel       bool     // true when the arrows move inside the subpanel
 	repoTop       int      // index of the first repo row shown in the Repos box
+	repoCursor    int      // index of the selected repo row
 }
 
 // sourceState is what has been loaded for one source. It has the same index

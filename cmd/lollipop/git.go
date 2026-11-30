@@ -7,18 +7,21 @@ import (
 	"unicode/utf8"
 
 	"charm.land/lipgloss/v2"
+	"github.com/kidkafka9/lollipop/internal/source/gitrepo"
 )
 
 // box returns one subpanel drawn as a box width columns wide and height lines
 // tall, border included, with the subpanel's name as its title and body below
-// it. The selected box gets the accent border.
+// it. The selected box gets the accent border and title.
 func box(s subpanel, body string, width int, height int, selected bool) string {
 	style := boxStyle.Height(height).Width(width)
+	heading := titleStyle
 
 	if selected {
-		style = style.BorderForeground(lipgloss.Color("#FF79D0")) // Cheeky
+		style = style.BorderForeground(colorAccent)
+		heading = heading.Foreground(colorAccent)
 	}
-	return style.Render(titleStyle.Render(s.String()) + "\n" + body)
+	return style.Render(heading.Render(s.String()) + "\n" + body)
 }
 
 // gitPage returns the Git page: Repos on the left, and the other subpanels
@@ -63,10 +66,10 @@ func (m model) reposExpanded() bool {
 // reposFullPage returns the Repos subpanel as one box over the whole page,
 // with a header row and every column.
 func (m model) reposFullPage() string {
-	header, lines := fullRepoLines(m.allRepos())
+	header, lines := fullRepoLines(m.allRepos(), m.repoCursor)
 	cut := lipgloss.NewStyle().MaxWidth(m.width - boxStyle.GetHorizontalFrameSize())
 
-	body := titleStyle.Render(cut.Render(header)) + "\n" + m.repoWindow(lines, m.width)
+	body := cut.Render(header) + "\n" + m.repoWindow(lines, m.width)
 	return box(panelRepos, body, m.width, m.viewport.Height(), true)
 }
 
@@ -109,10 +112,22 @@ func (m model) maxRepoTop() int {
 	return max(len(m.allRepos())-m.visibleRepoRows(), 0)
 }
 
-// scrollRepos returns m with the Repos box scrolled by delta rows, kept
-// between the first row and maxRepoTop.
+// scrollRepos returns m with the cursor moved by delta rows, kept between the
+// first and the last row, and the Repos box scrolled so the cursor is visible.
 func (m model) scrollRepos(delta int) model {
-	m.repoTop = min(max(m.repoTop+delta, 0), m.maxRepoTop())
+	last := max(len(m.allRepos())-1, 0)
+	m.repoCursor = min(max(m.repoCursor+delta, 0), last)
+
+	// Scroll only when the cursor leaves the box: above it, the cursor becomes
+	// the top row; below it, the cursor becomes the bottom row.
+	visible := max(m.visibleRepoRows(), 1)
+	switch {
+	case m.repoCursor < m.repoTop:
+		m.repoTop = m.repoCursor
+	case m.repoCursor >= m.repoTop+visible:
+		m.repoTop = m.repoCursor - visible + 1
+	}
+
 	return m.syncViewport()
 }
 
@@ -133,62 +148,132 @@ func compactRepoLines(rows []repoRow) []string {
 		seen[names[i]]++
 	}
 
-	nameWidth := 0
+	nameWidth, changesWidth, syncWidth := 0, 0, 0
 	for i, row := range rows {
 		if seen[names[i]] > 1 {
 			names[i] = row.name
 		}
 		names[i] = truncate(names[i], maxCompactName)
+		changes, _ := changesCell(row.repo.Dirty)
+
 		nameWidth = max(nameWidth, utf8.RuneCountInString(names[i]))
+		changesWidth = max(changesWidth, utf8.RuneCountInString(changes))
+		syncWidth = max(syncWidth, utf8.RuneCountInString(syncText(row.repo)))
 	}
 
 	lines := make([]string, 0, len(rows))
 	for i, row := range rows {
-		lines = append(lines, fmt.Sprintf("%-*s  %3d  ↑%d↓%d  %s",
-			nameWidth, names[i],
-			row.repo.Dirty,
-			row.repo.Ahead,
-			row.repo.Behind,
-			row.repo.Branch))
+		changes, changesColor := changesCell(row.repo.Dirty)
+		lines = append(lines, strings.Join([]string{
+			textStyle.Render(pad(names[i], nameWidth)),
+			changesColor.Render(pad(changes, changesWidth)),
+			syncStyle.Render(pad(syncText(row.repo), syncWidth)),
+			branchStyle(row.repo.Branch).Render(row.repo.Branch),
+		}, "  "))
 	}
 
 	return lines
 }
 
 // fullRepoLines returns a header and one line per row for the full-page Repos
-// box: source, full name, changed files, ahead, behind, branch and path.
-func fullRepoLines(rows []repoRow) (string, []string) {
+// box: source, full name, changes, ahead/behind, branch and path. The row at
+// cursor is marked with ▌, in bold, on a highlighted background.
+func fullRepoLines(rows []repoRow, cursor int) (string, []string) {
 	// Each column is at least as wide as its header.
 	sourceWidth := len("SOURCE")
 	nameWidth := len("NAME")
+	changesWidth := len("CHANGES")
+	syncWidth := len("SYNC")
 	branchWidth := len("BRANCH")
 	for _, row := range rows {
+		changes, _ := changesCell(row.repo.Dirty)
 		sourceWidth = max(sourceWidth, utf8.RuneCountInString(row.source))
 		nameWidth = max(nameWidth, utf8.RuneCountInString(row.name))
+		changesWidth = max(changesWidth, utf8.RuneCountInString(changes))
+		syncWidth = max(syncWidth, utf8.RuneCountInString(syncText(row.repo)))
 		branchWidth = max(branchWidth, utf8.RuneCountInString(truncate(row.repo.Branch, maxBranch)))
 	}
 
-	const format = "%-*s  %-*s  %7v  %5v  %6v  %-*s  %s"
-	header := fmt.Sprintf(format,
-		sourceWidth, "SOURCE",
-		nameWidth, "NAME",
-		"CHANGES", "AHEAD", "BEHIND",
-		branchWidth, "BRANCH",
-		"PATH")
+	header := "  " + mutedStyle.Render(strings.Join([]string{
+		pad("SOURCE", sourceWidth),
+		pad("NAME", nameWidth),
+		pad("CHANGES", changesWidth),
+		pad("SYNC", syncWidth),
+		pad("BRANCH", branchWidth),
+		"PATH",
+	}, "  "))
 
 	lines := make([]string, 0, len(rows))
-	for _, row := range rows {
-		lines = append(lines, fmt.Sprintf(format,
-			sourceWidth, row.source,
-			nameWidth, row.name,
-			row.repo.Dirty,
-			row.repo.Ahead,
-			row.repo.Behind,
-			branchWidth, truncate(row.repo.Branch, maxBranch),
-			row.repo.Path))
+	for i, row := range rows {
+		selected := i == cursor
+
+		// paint colours one cell; on the cursor row every cell, the gaps
+		// included, also gets the highlight background.
+		paint := func(style lipgloss.Style, text string) string {
+			if selected {
+				style = style.Background(colorSurface)
+			}
+			return style.Render(text)
+		}
+
+		marker, name := "  ", textStyle
+		if selected {
+			marker = paint(keyStyle, "▌ ")
+			name = name.Bold(true)
+		}
+
+		changes, changesColor := changesCell(row.repo.Dirty)
+		branch := truncate(row.repo.Branch, maxBranch)
+		gap := paint(lipgloss.NewStyle(), "  ")
+
+		lines = append(lines, marker+strings.Join([]string{
+			paint(mutedStyle, pad(row.source, sourceWidth)),
+			paint(name, pad(row.name, nameWidth)),
+			paint(changesColor, pad(changes, changesWidth)),
+			paint(syncStyle, pad(syncText(row.repo), syncWidth)),
+			paint(branchStyle(row.repo.Branch), pad(branch, branchWidth)),
+			paint(mutedStyle, row.repo.Path),
+		}, gap))
 	}
 
 	return header, lines
+}
+
+// changesCell returns the text for a repo's changed files and the style to
+// draw it with: "✓ clean" in green, or "3 changed" in the changes colour.
+func changesCell(dirty int) (string, lipgloss.Style) {
+	if dirty == 0 {
+		return "✓ clean", cleanStyle
+	}
+	return fmt.Sprintf("%d changed", dirty), changesStyle
+}
+
+// syncText returns a repo's commits to push and pull, such as "↑2 ↓1", or ""
+// when it's in sync with its upstream.
+func syncText(repo gitrepo.Repo) string {
+	var parts []string
+	if repo.Ahead > 0 {
+		parts = append(parts, fmt.Sprintf("↑%d", repo.Ahead))
+	}
+	if repo.Behind > 0 {
+		parts = append(parts, fmt.Sprintf("↓%d", repo.Behind))
+	}
+	return strings.Join(parts, " ")
+}
+
+// branchStyle returns the style for a branch name: the secondary colour for
+// main or master, and the off-main colour for anything else.
+func branchStyle(branch string) lipgloss.Style {
+	if branch == "main" || branch == "master" {
+		return secondaryStyle
+	}
+	return offMainStyle
+}
+
+// pad returns s followed by spaces up to width characters. Pad text before
+// colouring it: the colour codes would otherwise count as characters.
+func pad(s string, width int) string {
+	return fmt.Sprintf("%-*s", width, s)
 }
 
 // truncate returns s cut to at most n characters, ending in "…" when it was
