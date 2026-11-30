@@ -96,7 +96,7 @@ func loadSource(index int, src config.Source) tea.Cmd {
 				name = filepath.Base(job.root)
 			}
 
-			repos = append(repos, repoRow{name: name, repo: result.repo})
+			repos = append(repos, repoRow{name: name, repo: result.repo, source: src.Name})
 		}
 
 		return sourceLoadedMsg{index: index, repos: repos, problems: problems}

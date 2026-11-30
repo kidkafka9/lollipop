@@ -29,11 +29,12 @@ type sourceState struct {
 	problems []error
 }
 
-// repoRow is one repo as the screen shows it: its name relative to the folder
-// it was found in, and its state.
+// repoRow is one repo as the screen shows it: the name of the config source it
+// belongs to, its name relative to the folder it was found in, and its state.
 type repoRow struct {
-	name string
-	repo gitrepo.Repo
+	name   string
+	repo   gitrepo.Repo
+	source string
 }
 
 // newModel returns the model before anything has loaded: every source starts
