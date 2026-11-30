@@ -19,6 +19,7 @@ type model struct {
 	tile          int
 	subpanel      subpanel // the active subpanel on the Git page
 	inPanel       bool     // true when the arrows move inside the subpanel
+	repoTop       int      // index of the first repo row shown in the Repos box
 }
 
 // sourceState is what has been loaded for one source. It has the same index
@@ -134,10 +135,16 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.subpanel = m.subpanel.move("up")
 				return m.syncViewport(), nil
 			}
+			if m.page == pageGit && m.subpanel == panelRepos {
+				return m.scrollRepos(-1), nil
+			}
 		case "down", "j":
 			if m.page == pageGit && !m.inPanel {
 				m.subpanel = m.subpanel.move("down")
 				return m.syncViewport(), nil
+			}
+			if m.page == pageGit && m.subpanel == panelRepos {
+				return m.scrollRepos(+1), nil
 			}
 		}
 
