@@ -14,14 +14,7 @@ import (
 // tall, border included, with the subpanel's name as its title and body below
 // it. The selected box gets the accent border and title.
 func box(s subpanel, body string, width int, height int, selected bool) string {
-	style := boxStyle.Height(height).Width(width)
-	heading := titleStyle
-
-	if selected {
-		style = style.BorderForeground(colorAccent)
-		heading = heading.Foreground(colorAccent)
-	}
-	return style.Render(heading.Render(s.String()) + "\n" + body)
+	return card(s.String(), body, width, height, selected)
 }
 
 // gitPage returns the Git page: Repos on the left, and the other subpanels

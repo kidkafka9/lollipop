@@ -16,9 +16,9 @@ type model struct {
 	sources       []sourceState
 	viewport      viewport.Model
 	page          page
-	tile          int
+	selectedCard  cardID   // the selected card on the overview
 	subpanel      subpanel // the active subpanel on the Git page
-	inPanel       bool     // true when the arrows move inside the subpanel
+	inPanel       bool     // true when the arrows move inside a card or subpanel
 	repoTop       int      // index of the first repo row shown in the Repos box
 	repoCursor    int      // index of the selected repo row
 }
@@ -100,14 +100,14 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "shift+tab":
 			return m.open((m.page + pageCount - 1) % pageCount), nil
 		case "esc":
-			if m.page == pageGit && m.inPanel {
+			if m.inPanel {
 				m.inPanel = false
 				return m.syncViewport(), nil
 			}
 			return m.open(pageOverview), nil
 		case "left", "h":
-			if m.page == pageOverview {
-				m.tile = (m.tile + tileCount - 1) % tileCount
+			if m.page == pageOverview && !m.inPanel {
+				m.selectedCard = m.selectedCard.move("left")
 				return m.syncViewport(), nil
 			}
 			if m.page == pageGit && !m.inPanel {
@@ -115,8 +115,8 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m.syncViewport(), nil
 			}
 		case "right", "l":
-			if m.page == pageOverview {
-				m.tile = (m.tile + 1) % tileCount
+			if m.page == pageOverview && !m.inPanel {
+				m.selectedCard = m.selectedCard.move("right")
 				return m.syncViewport(), nil
 			}
 			if m.page == pageGit && !m.inPanel {
@@ -124,14 +124,15 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m.syncViewport(), nil
 			}
 		case "enter":
-			if m.page == pageOverview {
-				return m.open(page(m.tile + 1)), nil
-			}
-			if m.page == pageGit && !m.inPanel {
+			if m.page != pageGrafana && !m.inPanel {
 				m.inPanel = true
 				return m.syncViewport(), nil
 			}
 		case "up", "k":
+			if m.page == pageOverview && !m.inPanel {
+				m.selectedCard = m.selectedCard.move("up")
+				return m.syncViewport(), nil
+			}
 			if m.page == pageGit && !m.inPanel {
 				m.subpanel = m.subpanel.move("up")
 				return m.syncViewport(), nil
@@ -140,6 +141,10 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m.scrollRepos(-1), nil
 			}
 		case "down", "j":
+			if m.page == pageOverview && !m.inPanel {
+				m.selectedCard = m.selectedCard.move("down")
+				return m.syncViewport(), nil
+			}
 			if m.page == pageGit && !m.inPanel {
 				m.subpanel = m.subpanel.move("down")
 				return m.syncViewport(), nil

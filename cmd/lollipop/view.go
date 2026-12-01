@@ -46,12 +46,7 @@ var (
 			Foreground(colorOnAccent).
 			Background(colorAccent).
 			Padding(0, 1)
-	tabStyle  = lipgloss.NewStyle().Foreground(colorSecondary).Padding(0, 1)
-	tileStyle = lipgloss.NewStyle().
-			Border(lipgloss.RoundedBorder()).
-			BorderForeground(colorBorder).
-			Padding(0, 1).
-			Width(28)
+	tabStyle = lipgloss.NewStyle().Foreground(colorSecondary).Padding(0, 1)
 	boxStyle = lipgloss.NewStyle().
 			Border(lipgloss.RoundedBorder()).
 			BorderForeground(colorBorder).
@@ -59,6 +54,27 @@ var (
 			Width(28).
 			Height(4)
 )
+
+// card returns a bordered card width columns wide and height lines tall,
+// border included, with title on the first line and body below it. The
+// selected card gets the accent border and title. Body lines that don't fit
+// are cut, so a card never grows past its size or wraps.
+func card(title, body string, width, height int, selected bool) string {
+	style := boxStyle.Height(height).Width(width)
+	heading := titleStyle
+	if selected {
+		style = style.BorderForeground(colorAccent)
+		heading = heading.Foreground(colorAccent)
+	}
+
+	// Inside the border: one line for the title, the rest for the body.
+	rows := max(height-style.GetVerticalFrameSize()-1, 0)
+	lines := strings.Split(body, "\n")
+	lines = lines[:min(len(lines), rows)]
+	cut := lipgloss.NewStyle().MaxWidth(max(width-style.GetHorizontalFrameSize(), 0))
+
+	return style.Render(heading.Render(title) + "\n" + cut.Render(strings.Join(lines, "\n")))
+}
 
 // content returns every source's panel stacked, and the problems of every
 // source as "name: error". A source with no repos but with problems gets no
