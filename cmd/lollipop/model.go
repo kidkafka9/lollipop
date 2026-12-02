@@ -15,6 +15,7 @@ import (
 type model struct {
 	width, height int
 	now           time.Time // updated every minute by clockMsg
+	frame         int       // animation frame, counted up by frameMsg
 	cfg           config.Config
 	sources       []sourceState
 	viewport      viewport.Model
@@ -63,9 +64,9 @@ func (m model) isLoading() bool {
 	return false
 }
 
-// Init starts loading every source and starts the clock.
+// Init starts loading every source, the clock and the animation.
 func (m model) Init() tea.Cmd {
-	return tea.Batch(m.loadAll(), tickClock())
+	return tea.Batch(m.loadAll(), tickClock(), tickFrame())
 }
 
 // loadAll returns one command that loads every source in the background.
@@ -162,6 +163,14 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// tea.Every sends one message only; asking again keeps it going.
 		m.now = time.Time(msg)
 		return m.syncViewport(), tickClock()
+
+	case frameMsg:
+		m.frame++
+		// Only the overview animates; elsewhere skip the redraw but keep ticking.
+		if m.page != pageOverview {
+			return m, tickFrame()
+		}
+		return m.syncViewport(), tickFrame()
 
 	case sourceLoadedMsg:
 		m.sources[msg.index].repos = msg.repos

@@ -14,8 +14,8 @@ const (
 
 // Fixed card heights, border and title included.
 const (
-	accessHeight   = 6  // aws prd, aws stg and the vpn
-	calendarHeight = 11 // the week, the weekday names and up to six weeks
+	accessHeight   = 6  // at least: aws prd, aws stg and the vpn
+	calendarHeight = 14 // the day, the weekday names, up to six weeks, the year bar and two empty lines
 )
 
 // overview returns the overview page: activity, weather, and calendar above
@@ -38,9 +38,15 @@ func (m model) overview() string {
 
 	soon := mutedStyle.Render("soon")
 
+	// The calendar card fits its content; access gets the rest of the side
+	// column. Inside the calendar card: no border, padding or title.
+	calendarCardHeight := calendarHeight
+	calendarWidth := max(sideWidth-boxStyle.GetHorizontalFrameSize(), 0)
+	calendarRows := max(calendarCardHeight-boxStyle.GetVerticalFrameSize()-1, 0)
+
 	side := lipgloss.JoinVertical(lipgloss.Left,
-		card(calendarTitle(m.now), calendarBody(m.now), sideWidth, topHeight-accessHeight, false),
-		card("access", soon, sideWidth, accessHeight, m.selectedCard == cardAccess),
+		card(calendarTitle(m.now), calendarBody(m.now, m.frame, calendarWidth, calendarRows), sideWidth, calendarCardHeight, false),
+		card("access", soon, sideWidth, topHeight-calendarCardHeight, m.selectedCard == cardAccess),
 	)
 	top := lipgloss.JoinHorizontal(lipgloss.Top,
 		card("activity", soon, activityWidth, topHeight, false),
