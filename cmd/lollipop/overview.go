@@ -12,16 +12,19 @@ const (
 	clusterPercent  = 57 // kubernetes and alerts together
 )
 
-// accessHeight is the access card's height: the border, the title, and one
-// line each for aws prd, aws stg and the vpn.
-const accessHeight = 6
+// Fixed card heights, border and title included.
+const (
+	accessHeight   = 6  // aws prd, aws stg and the vpn
+	calendarHeight = 11 // the week, the weekday names and up to six weeks
+)
 
 // overview returns the overview page: activity, weather, and calendar above
 // access on the top row; kubernetes, alerts and feed on the bottom row. The
 // selected card has the accent border.
 func (m model) overview() string {
 	full := m.viewport.Height()
-	topHeight := full * topRowPercent / 100
+	// The top row never gets shorter than the calendar and access need.
+	topHeight := max(full*topRowPercent/100, calendarHeight+accessHeight)
 	bottomHeight := full - topHeight
 
 	activityWidth := m.width * activityPercent / 100
@@ -36,7 +39,7 @@ func (m model) overview() string {
 	soon := mutedStyle.Render("soon")
 
 	side := lipgloss.JoinVertical(lipgloss.Left,
-		card("calendar", soon, sideWidth, topHeight-accessHeight, false),
+		card(calendarTitle(m.now), calendarBody(m.now), sideWidth, topHeight-accessHeight, false),
 		card("access", soon, sideWidth, accessHeight, m.selectedCard == cardAccess),
 	)
 	top := lipgloss.JoinHorizontal(lipgloss.Top,

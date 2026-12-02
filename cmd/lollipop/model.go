@@ -1,6 +1,8 @@
 package main
 
 import (
+	"time"
+
 	"charm.land/bubbles/v2/viewport"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -12,6 +14,7 @@ import (
 // what has been loaded for each source, and the scrollable area that shows it.
 type model struct {
 	width, height int
+	now           time.Time // updated every minute by clockMsg
 	cfg           config.Config
 	sources       []sourceState
 	viewport      viewport.Model
@@ -47,7 +50,7 @@ func newModel(cfg config.Config) model {
 		sources[i].loading = true
 	}
 
-	return model{cfg: cfg, sources: sources, viewport: viewport.New()}
+	return model{now: time.Now(), cfg: cfg, sources: sources, viewport: viewport.New()}
 }
 
 // isLoading reports whether any source is still loading.
@@ -60,8 +63,9 @@ func (m model) isLoading() bool {
 	return false
 }
 
+// Init starts loading every source and starts the clock.
 func (m model) Init() tea.Cmd {
-	return m.loadAll()
+	return tea.Batch(m.loadAll(), tickClock())
 }
 
 // loadAll returns one command that loads every source in the background.
@@ -153,6 +157,11 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m.scrollRepos(+1), nil
 			}
 		}
+
+	case clockMsg:
+		// tea.Every sends one message only; asking again keeps it going.
+		m.now = time.Time(msg)
+		return m.syncViewport(), tickClock()
 
 	case sourceLoadedMsg:
 		m.sources[msg.index].repos = msg.repos
