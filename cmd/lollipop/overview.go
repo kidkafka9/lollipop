@@ -59,7 +59,7 @@ func (m model) overview() string {
 		card("access", soon, sideWidth, topHeight-calendarCardHeight, m.selectedCard == cardAccess),
 	)
 	top := lipgloss.JoinHorizontal(lipgloss.Top,
-		card("activity", soon, activityWidth, topHeight, false),
+		card("activity", m.activityBody(activityWidth-boxStyle.GetHorizontalFrameSize()), activityWidth, topHeight, false),
 		noteCard(m.weatherTitle(), m.weatherNote(), m.weatherBody(weatherWidth-boxStyle.GetHorizontalFrameSize()), weatherWidth, topHeight, false),
 		side,
 	)

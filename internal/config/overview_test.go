@@ -77,3 +77,18 @@ func TestOverviewErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestOverviewActivity(t *testing.T) {
+	cfg, err := Load(writeConfig(t, validSource+"[activity]\nauthor = \"jovana\"\n"))
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.Activity == nil || cfg.Activity.Author != "jovana" {
+		t.Errorf("Activity = %+v, want author jovana", cfg.Activity)
+	}
+
+	_, err = Load(writeConfig(t, validSource+"[activity]\nauthor = \"  \"\n"))
+	if !errors.Is(err, ErrAuthor) {
+		t.Errorf("err = %v, want it to contain %q", err, ErrAuthor)
+	}
+}

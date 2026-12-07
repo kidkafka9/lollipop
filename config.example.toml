@@ -38,3 +38,13 @@ paths = ["~/code"]
 place     = "Berlin"
 latitude  = 52.52
 longitude = 13.41
+
+
+# activity
+# The overview's activity card: your commits over the last six months in
+# every repo the gitrepo sources find, as a grid with one square per day.
+# author is matched against each commit's author name and email, ignoring
+# case, so part of either is enough.
+
+[activity]
+author = "jovana"

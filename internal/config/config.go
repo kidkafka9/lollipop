@@ -35,8 +35,9 @@ var (
 
 // Config is the whole config file.
 type Config struct {
-	Sources []Source `toml:"source"`
-	Weather *Weather `toml:"weather"`
+	Sources  []Source  `toml:"source"`
+	Weather  *Weather  `toml:"weather"`
+	Activity *Activity `toml:"activity"`
 }
 
 // Source is one [[source]] block: one thing lollipop watches.

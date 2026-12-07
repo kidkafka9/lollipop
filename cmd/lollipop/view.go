@@ -120,6 +120,16 @@ func (m model) content() (string, []string) {
 	return lipgloss.JoinVertical(lipgloss.Left, panels...), problems
 }
 
+// problems returns everything the status line warns about: every source's
+// problems, then the repos the activity card couldn't read.
+func (m model) problems() []string {
+	_, problems := m.content()
+	for _, err := range m.activity.problems {
+		problems = append(problems, fmt.Sprintf("activity: %v", err))
+	}
+	return problems
+}
+
 // sourceBody returns the lines inside one source's panel: one row per repo
 // with its name, branch, changed files and commits ahead/behind, in aligned
 // columns.

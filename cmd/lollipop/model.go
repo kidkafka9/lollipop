@@ -26,6 +26,7 @@ type model struct {
 	repoTop       int      // index of the first repo row shown in the Repos box
 	repoCursor    int      // index of the selected repo row
 	weather       weatherState
+	activity      activityState
 }
 
 // sourceState is what has been loaded for one source. It has the same index
@@ -178,8 +179,23 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.sources[msg.index].repos = msg.repos
 		m.sources[msg.index].problems = msg.problems
 		m.sources[msg.index].loading = false
-		m = m.syncViewport()
-		return m, nil
+
+		// Once the last source is in, every repo's path is known, so the
+		// commits can be counted. After r, this runs again by itself.
+		if !m.isLoading() && m.cfg.Activity != nil {
+			return m.syncViewport(), loadActivity(m.repoPaths(), m.cfg.Activity.Author, m.now)
+		}
+		return m.syncViewport(), nil
+
+	case activityMsg:
+		m.activity = activityState{
+			loaded:   true,
+			perDay:   msg.perDay,
+			total:    msg.total,
+			touched:  msg.touched,
+			problems: msg.problems,
+		}
+		return m.syncViewport(), nil
 
 	case weatherMsg:
 		// A failed fetch keeps the last forecast; the card adds a warning.
@@ -199,7 +215,7 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m model) View() tea.View {
-	_, problems := m.content()
+	problems := m.problems()
 
 	v := tea.NewView(m.tabs() + "\n" + m.viewport.View() + "\n" + statusLine(problems, m.width, m.isLoading()))
 	v.AltScreen = true
@@ -210,7 +226,7 @@ func (m model) View() tea.View {
 // space left above the status line. Call it whenever the size or the data
 // changes.
 func (m model) syncViewport() model {
-	_, problems := m.content()
+	problems := m.problems()
 	status := statusLine(problems, m.width, m.isLoading())
 
 	m.viewport.SetWidth(m.width)
