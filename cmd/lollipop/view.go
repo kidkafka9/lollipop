@@ -23,6 +23,9 @@ var (
 	colorSync      = lipgloss.Color("#00A4FF") // Malibu: commits to push or pull
 	colorProblem   = lipgloss.Color("#FF577D") // Coral: errors
 	colorOffMain   = lipgloss.Color("#F379FF") // Lilac: a branch other than main
+	colorSun       = lipgloss.Color("#F5EF34") // the sun and lightning in the weather card
+	colorRain      = lipgloss.Color("#00A4FF") // rain and drizzle
+	colorCold      = lipgloss.Color("#8B75FF") // the coldest hour's bar; the warmest is colorAccent
 )
 
 // Styles for the whole screen, built from the palette.
@@ -57,23 +60,35 @@ var (
 
 // card returns a bordered card width columns wide and height lines tall,
 // border included, with title on the first line and body below it. The
-// selected card gets the accent border and title. Body lines that don't fit
-// are cut, so a card never grows past its size or wraps.
+// selected card gets the accent border and title. Lines that don't fit are
+// cut, so a card never grows past its size or wraps.
 func card(title, body string, width, height int, selected bool) string {
+	return noteCard(title, "", body, width, height, selected)
+}
+
+// noteCard returns a card like card does, with note in the muted colour at
+// the right end of the title line, such as "updated 5 min ago".
+func noteCard(title, note, body string, width, height int, selected bool) string {
 	style := boxStyle.Height(height).Width(width)
 	heading := titleStyle
 	if selected {
 		style = style.BorderForeground(colorAccent)
 		heading = heading.Foreground(colorAccent)
 	}
+	inner := max(width-style.GetHorizontalFrameSize(), 0)
+
+	head := heading.Render(title)
+	if note != "" {
+		head = spread(head, mutedStyle.Render(note), inner)
+	}
 
 	// Inside the border: one line for the title, the rest for the body.
 	rows := max(height-style.GetVerticalFrameSize()-1, 0)
 	lines := strings.Split(body, "\n")
 	lines = lines[:min(len(lines), rows)]
-	cut := lipgloss.NewStyle().MaxWidth(max(width-style.GetHorizontalFrameSize(), 0))
+	cut := lipgloss.NewStyle().MaxWidth(inner)
 
-	return style.Render(heading.Render(title) + "\n" + cut.Render(strings.Join(lines, "\n")))
+	return style.Render(cut.Render(head + "\n" + strings.Join(lines, "\n")))
 }
 
 // content returns every source's panel stacked, and the problems of every

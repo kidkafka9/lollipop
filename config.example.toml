@@ -13,7 +13,7 @@
 # the folder this file is in.
 
 
-# ── gitrepo ──────────────────────────────────────────────────────────────
+# gitrepo
 # Finds every git repository under the given folders (at any depth) and shows
 # its branch, changed files, and commits ahead of / behind its upstream.
 
@@ -27,3 +27,14 @@ paths = ["~/work/my-team", "~/work/platform"]
 type  = "gitrepo"
 name  = "personal"
 paths = ["~/code"]
+
+
+# weather
+# The overview's weather card, from Open-Meteo (free, no key needed). Leave
+# this section out and the card says "not configured".
+# Find a place's latitude and longitude at https://open-meteo.com/en/docs.
+
+[weather]
+place     = "Berlin"
+latitude  = 52.52
+longitude = 13.41

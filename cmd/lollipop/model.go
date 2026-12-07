@@ -25,6 +25,7 @@ type model struct {
 	inPanel       bool     // true when the arrows move inside a card or subpanel
 	repoTop       int      // index of the first repo row shown in the Repos box
 	repoCursor    int      // index of the selected repo row
+	weather       weatherState
 }
 
 // sourceState is what has been loaded for one source. It has the same index
@@ -64,9 +65,10 @@ func (m model) isLoading() bool {
 	return false
 }
 
-// Init starts loading every source, the clock and the animation.
+// Init starts loading every source and the weather, the clock and the
+// animation.
 func (m model) Init() tea.Cmd {
-	return tea.Batch(m.loadAll(), tickClock(), tickFrame())
+	return tea.Batch(m.loadAll(), tickClock(), tickFrame(), loadWeather(m.cfg.Weather))
 }
 
 // loadAll returns one command that loads every source in the background.
@@ -178,6 +180,16 @@ func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.sources[msg.index].loading = false
 		m = m.syncViewport()
 		return m, nil
+
+	case weatherMsg:
+		// A failed fetch keeps the last forecast; the card adds a warning.
+		m.weather.loaded = true
+		m.weather.err = msg.err
+		if msg.err == nil {
+			m.weather.forecast = msg.forecast
+			m.weather.updated = msg.at
+		}
+		return m.syncViewport(), reloadWeather(m.cfg.Weather)
 	}
 
 	// Everything else (scroll keys, mouse wheel) is for the viewport.

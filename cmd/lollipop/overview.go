@@ -4,18 +4,29 @@ import (
 	"charm.land/lipgloss/v2"
 )
 
-// Shares of the overview, in percent of the viewport's height or width.
+// The cards' widths in the design (1440×900 at 13 px JetBrains Mono, about
+// 8 px a column). A wider terminal doesn't make these cards wider: the last
+// card of each row (weather, feed) takes the extra space instead.
 const (
-	topRowPercent   = 40 // the top row's height
+	activityCols = 60  // 470 px
+	sideCols     = 42  // 330 px, the calendar and access column
+	clusterCols  = 105 // 820 px, kubernetes and alerts together
+)
+
+// Shares of the width for a terminal narrower than the design, in percent.
+// Each card gets the smaller of its share and its design width.
+const (
 	activityPercent = 33 // the activity card's width
 	sideColPercent  = 23 // the calendar and access column's width
 	clusterPercent  = 57 // kubernetes and alerts together
 )
 
-// Fixed card heights, border and title included.
+// Fixed card heights, border and title included. The top row is exactly as
+// tall as the calendar and access need; the bottom row's lists get the rest.
 const (
 	accessHeight   = 6  // at least: aws prd, aws stg and the vpn
 	calendarHeight = 14 // the day, the weekday names, up to six weeks, the year bar and two empty lines
+	minBottom      = 6  // the bottom row never gets shorter; the page scrolls instead
 )
 
 // overview returns the overview page: activity, weather, and calendar above
@@ -23,15 +34,14 @@ const (
 // selected card has the accent border.
 func (m model) overview() string {
 	full := m.viewport.Height()
-	// The top row never gets shorter than the calendar and access need.
-	topHeight := max(full*topRowPercent/100, calendarHeight+accessHeight)
-	bottomHeight := full - topHeight
+	topHeight := calendarHeight + accessHeight
+	bottomHeight := max(full-topHeight, minBottom)
 
-	activityWidth := m.width * activityPercent / 100
-	sideWidth := m.width * sideColPercent / 100
+	activityWidth := min(activityCols, m.width*activityPercent/100)
+	sideWidth := min(sideCols, m.width*sideColPercent/100)
 	weatherWidth := m.width - activityWidth - sideWidth
 
-	clusterWidth := m.width * clusterPercent / 100
+	clusterWidth := min(clusterCols, m.width*clusterPercent/100)
 	kubeWidth := clusterWidth * 5 / 9
 	alertsWidth := clusterWidth - kubeWidth
 	feedWidth := m.width - clusterWidth
@@ -50,7 +60,7 @@ func (m model) overview() string {
 	)
 	top := lipgloss.JoinHorizontal(lipgloss.Top,
 		card("activity", soon, activityWidth, topHeight, false),
-		card("weather", soon, weatherWidth, topHeight, false),
+		noteCard(m.weatherTitle(), m.weatherNote(), m.weatherBody(weatherWidth-boxStyle.GetHorizontalFrameSize()), weatherWidth, topHeight, false),
 		side,
 	)
 	bottom := lipgloss.JoinHorizontal(lipgloss.Top,

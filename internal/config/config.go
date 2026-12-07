@@ -36,6 +36,7 @@ var (
 // Config is the whole config file.
 type Config struct {
 	Sources []Source `toml:"source"`
+	Weather *Weather `toml:"weather"`
 }
 
 // Source is one [[source]] block: one thing lollipop watches.
@@ -113,6 +114,8 @@ func validate(cfg Config) error {
 			errs = append(errs, fmt.Errorf("source %d (%q): %w", i+1, s.Name, p))
 		}
 	}
+
+	errs = append(errs, checkOverview(cfg)...)
 	return errors.Join(errs...)
 }
 
